@@ -17,6 +17,9 @@
   input:focus { outline:2px solid var(--accent); }
   select { width:100%; padding:14px; font-size:18px; border:none; border-radius:12px;
            background:var(--card); color:var(--ink); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; }
+  .icon { flex:0 0 auto; width:48px; height:48px; padding:0; font-size:22px;
+          border-radius:12px; background:var(--card); }
   .row { display:flex; gap:10px; margin-top:18px; }
   button { flex:1; padding:16px; font-size:17px; font-weight:600; border:none; border-radius:14px;
            color:#fff; background:var(--accent); }
@@ -33,8 +36,12 @@
 </style>
 </head>
 <body>
-  <h1>🏷️ Étiquettes QR — Q15B</h1>
+  <div class="topbar">
+    <h1>🏷️ Étiquettes QR</h1>
+    <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
+  </div>
 
+  <div id="vue_principale">
   <label>QR (6 chiffres)</label>
   <input id="chiffres" inputmode="numeric" maxlength="6" value="123456">
 
@@ -50,15 +57,6 @@
   </select>
   <input id="entete" value="HUBZ 404" placeholder="texte d'en-tête" style="margin-top:8px;display:none">
 
-  <details id="reglages">
-    <summary>⚙️ Réglages imprimante (à remplir une fois)</summary>
-    <label>N° de compte Fun Print</label>
-    <input id="userid" inputmode="numeric" placeholder="votre n° de compte">
-    <label>N° de série de l'imprimante</label>
-    <input id="sn" placeholder="6 caractères">
-    <div class="note" style="margin:8px 0 0">Mémorisés sur ce téléphone seulement.</div>
-  </details>
-
   <canvas id="apercu"></canvas>
   <div id="etat" class="wait">Aperçu…</div>
 
@@ -66,7 +64,21 @@
     <button class="sec" id="btnApercu">Aperçu</button>
     <button id="btnImprimer">Imprimer</button>
   </div>
-  <div class="note">Imprime sur l'imprimante Q15B configurée dans les Réglages.</div>
+  <div class="note">Imprime sur l'imprimante Q15B configurée dans les Réglages (⚙️).</div>
+  </div><!-- /vue_principale -->
+
+  <div id="vue_reglages" style="display:none">
+    <h2 style="font-size:18px;margin:4px 0 14px">⚙️ Réglages</h2>
+    <label>N° de compte Fun Print</label>
+    <input id="userid" inputmode="numeric" placeholder="votre n° de compte">
+    <label>N° de série de l'imprimante</label>
+    <input id="sn" placeholder="6 caractères">
+    <div class="note" style="margin:10px 0 0;text-align:left">Ces valeurs restent sur ce téléphone uniquement. Elles identifient votre imprimante auprès du service d'impression.</div>
+    <div class="row">
+      <button class="sec" id="btnRetour">← Retour</button>
+      <button id="btnSauver">Enregistrer</button>
+    </div>
+  </div>
 
 <script>/**
  * Minified by jsDelivr using Terser v5.37.0.
@@ -88,8 +100,11 @@ for(const k in LOGOS){ const im=new Image(); im.onload=apercu; im.src=LOGOS[k]; 
 function chargerReglages(){
   $("userid").value = localStorage.getItem("q15b_userid") || "";
   $("sn").value = localStorage.getItem("q15b_sn") || "";
-  if(!$("userid").value || !$("sn").value) $("reglages").open = true;
 }
+function reglagesComplets(){ return !!(localStorage.getItem("q15b_userid") && localStorage.getItem("q15b_sn")); }
+function ouvrirReglages(){ $("vue_principale").style.display="none"; $("vue_reglages").style.display="block"; }
+function fermerReglages(){ $("vue_reglages").style.display="none"; $("vue_principale").style.display="block";
+  etat(reglagesComplets()?"Aperçu prêt":"⚠️ Configurez l'imprimante dans ⚙️ Réglages", reglagesComplets()?"wait":"bad"); }
 function sauverReglages(){
   localStorage.setItem("q15b_userid", $("userid").value.trim());
   localStorage.setItem("q15b_sn", $("sn").value.trim().toUpperCase());
@@ -184,10 +199,15 @@ $("entete_type").addEventListener("change",()=>{
 ["userid","sn"].forEach(id=>$(id).addEventListener("change",sauverReglages));
 $("btnApercu").onclick=apercu;
 $("btnImprimer").onclick=imprimer;
+$("btnReglages").onclick=ouvrirReglages;
+$("btnRetour").onclick=fermerReglages;
+$("btnSauver").onclick=()=>{ sauverReglages(); fermerReglages(); };
+
 chargerReglages();
 $("entete_type").value = localStorage.getItem("q15b_entete_type") || "hubz";
 $("entete").style.display = $("entete_type").value==="texte" ? "block" : "none";
 apercu();
+if(!reglagesComplets()){ etat("⚠️ Configurez l'imprimante dans ⚙️ Réglages","bad"); ouvrirReglages(); }
 </script>
 </body>
 </html>
