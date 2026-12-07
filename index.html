@@ -9,7 +9,8 @@
   :root { --bg:#111; --card:#1d1d1f; --ink:#fff; --accent:#0a84ff; --ok:#30d158; --bad:#ff453a; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg);
-         color:var(--ink); padding:8px 12px 12px; }
+         color:var(--ink); padding:0; }
+  .wrap { padding:10px 12px 14px; }
   h2 { font-size:18px; }
   label { display:block; font-size:12px; opacity:.7; margin:7px 0 2px; }
   input { width:100%; padding:10px; font-size:16px; border:none; border-radius:10px;
@@ -17,11 +18,13 @@
   input:focus { outline:2px solid var(--accent); }
   select { width:100%; padding:10px; font-size:16px; border:none; border-radius:10px;
            background:var(--card); color:var(--ink); }
-  .topbar { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; }
-  .titre { font-size:18px; font-weight:700; }
-  .icon { background:none; border:none; color:var(--ink); width:40px; height:40px; padding:0;
-          font-size:22px; line-height:1; opacity:.8; }
-  .icon:active { opacity:.5; filter:none; }
+  .topbar { display:flex; align-items:center; justify-content:space-between;
+            background:#17191d; padding:12px 16px; }
+  .titre { font-size:18px; font-weight:700; letter-spacing:.2px; }
+  .icon { background:none; border:none; padding:0; width:40px; height:40px;
+          display:flex; align-items:center; justify-content:center; }
+  .icon svg { display:block; opacity:.9; }
+  .icon:active svg { opacity:.5; }
   .row { display:flex; gap:10px; margin-top:10px; }
   button { flex:1; padding:13px; font-size:16px; font-weight:600; border:none; border-radius:12px;
            color:#fff; background:var(--accent); }
@@ -40,9 +43,12 @@
 <body>
   <div class="topbar">
     <span class="titre">Étiquettes QR</span>
-    <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
+    <button id="btnReglages" class="icon" title="Réglages" aria-label="Réglages">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="#fff" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 14 2h-4a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.24 8.47a.49.49 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94 0 .32.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.13.22.39.3.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h4c.23 0 .43-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.2.08.46 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    </button>
   </div>
 
+  <div class="wrap">
   <div id="vue_principale">
   <canvas id="apercu"></canvas>
 
@@ -66,7 +72,7 @@
   </div><!-- /vue_principale -->
 
   <div id="vue_reglages" style="display:none">
-    <h2 style="font-size:18px;margin:4px 0 14px">⚙️ Réglages</h2>
+    <h2 style="font-size:18px;margin:4px 0 14px">Réglages</h2>
     <label>N° de compte Fun Print</label>
     <input id="userid" inputmode="numeric" placeholder="votre n° de compte">
     <label>N° de série de l'imprimante</label>
@@ -77,6 +83,7 @@
       <button id="btnSauver">Enregistrer</button>
     </div>
   </div>
+  </div><!-- /wrap -->
 
 <script>/**
  * Minified by jsDelivr using Terser v5.37.0.
