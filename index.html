@@ -39,7 +39,10 @@
   <label>Nom de l'item</label>
   <input id="item" value="PRX615M-1">
 
-  <label>En-tête</label>
+  <label style="display:flex;align-items:center;gap:8px;">
+    <input type="checkbox" id="uselogo" checked style="width:auto;transform:scale(1.3)"> Logo HUBZ 404 en haut
+  </label>
+  <label>En-tête (si pas de logo)</label>
   <input id="entete" value="HUBZ 404">
 
   <details id="reglages">
@@ -70,7 +73,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 //# sourceMappingURL=/sm/26b4b0d0b1e283d6b3ec9857ac597d7a60c76ac17be1ef4c965f03086de426bb.map</script>
 <script>
 const URL_WS = "wss://aicamera.friendai.cloud/app/p3/v4/pro";
+const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYcAAABUCAAAAABMqKSXAAAEyElEQVR4nO1d7XLsIAiVTt//lbmzyXYTN4CiGCHX86PTGEDDieBXWsC04AA/sxuwsGHx4AOLBx/4ff2Aa/klbUgyNfqEkKT/BS6LlTUrDZHm6mpVZFje/sbDHYB+bbRoBva28SIE1S0T7N/GgwHAhgrJ/qkC0mmnQjxdQlXD8vZDWB5S7QO32s78hAQRe9EhhJ/SiobBo/I0jDR+9iVHA14cvpeAjuboPCS4KepdRyqbJ0lXbqXQQUNAHhLMSz40C9udQsMKNETkIcEUGgoSFSSmh/EwhdoiUShZKWqH5AFGGDSZnfDlBfPBxq1jUEHDtyffHj+XUQPdTPhx/SHZZwhlbzgmcJXC+Egebh8qfYkcEwkoZ4iqoOc1LuE9E7d3BQ294aWCCeQFq7NwSB7w/KvABPuAnE7NOnAN0Fg4QlxCvYqOhmMBfpszk+boRuShiApMmSpjPggPt9FQb71aJaeBl3skD9BIg30qyixK5jkehmfHLqB4F1SLQ6NpqNt1ZPP0XCKgsAIt6tLF2BE1GqEIek7jEtZtbM+noZSoM/sYbtwK1poMDfkFvzLRtPr0TbNg3mt/EIF2NGTBWz0ZUdIgCQfkAQfQULI7moaAPKANDXm5cm0DDUesrvMDC6sUrXxd1agPejH7A8AYGtJcGsLxkHinddFgtf7H1FvsbfF4SPxanIaG/IKQ6jmAqQ96AXlI7G6LhgZV1FCiIfdEy9M7rpsvypHSV9QgdpsPo2qSLkFPDqUYtj9coaKB9RM91uxKFFB5MygPIF7+Ac22BJVk6Ct2GpfwfFH0QQ8NvNBxmLsDJfN/9jkeagPwHQkAicrPAiN6QzMaax0Vl4a9RldMpUH6tuR2HjDQmpJT3JWnh4U1eAQN43gASxpgMg25OfXwaWp/ODeVbDaG6g3AlV44aoLNuJXc8fu0sfflAYdBiTxO2fGgY+cPMFYRGrQLr0bV4Of12r2IYJemava5c5l582mfmRTo4q+UsJ30lrZC1PgJ6lS8u0K6+uxsWs+u3rR1jYmORPYOe/joFYquc3y0s2/Fg3Q255nApk9OOfxMer8xWm/C0uCh70WclKfD0ZBKRHRu69nxYHz+xyXkmQz66A94W2/APv3WaoVjO92b3JZxqdY/AYPSUTHFxP4XUFIPbMetNaOmXjdiGgp5Lv7ezSZm3dhn3nj+IH7cuQt02p+L9/OBebs4HoqfBXNo+8w2BAns82FbuMjm4n/b1aimQZIhuJCksVwbU8skbj7PZ1V/83u/YIqg55ceh8WDDywefGDx4AOLBx9YPPjAb+NQfN7Q/en9QevW0DQAuOwP+/IVsdO3b36Qh7+pvyy+yTI3uEPk7PmT42MZqg72RLrp+0G3e39C0mH8hiknviuY5oe7XjK4qR6xBdT6tyRflx9QWPag7qF6oQT1KyvI3qGlRyQtwaDKL7SBTycp5ml+A0r5yPx/SABeRdeoEaDaIGyzcE0ureOJcWnXVft7NDAFTPRQuf/ABSZOkTtDpVWoOww6D8qoiY0L2D8eNn2xQWcqlEmjosWn/EAINwRCVqUhiYIDlyvb0Nrk8rh1uiemtwlMBnOFOjy6Ofb/3WrCWufzgcWDD/yncckdVn/wgcWDDywekgv8Aw6QY+PxpMcOAAAAAElFTkSuQmCC";
 const $ = id => document.getElementById(id);
+const logoImg = new Image(); let logoPret = false;
+logoImg.onload = () => { logoPret = true; apercu(); };
+logoImg.src = LOGO_SRC;
 
 // Réglages mémorisés sur l'appareil (jamais dans le code publié)
 function chargerReglages(){
@@ -90,13 +97,18 @@ function faireEtiquette(chiffres, nom, entete){
   const box=Math.max(1,Math.floor(300/(n+8)));         // quiet zone 4 modules
   const qrpx=(n+8)*box;
   const c=$("apercu"); const ctx=c.getContext('2d');
-  const hEntete=entete?34:0, hItem=nom?58:0;
+  const useLogo = $("uselogo").checked && logoPret;
+  let logoW=0, logoH=0;
+  if(useLogo){ logoW=Math.min(300, W-28); logoH=Math.round(logoImg.height*logoW/logoImg.width); }
+  const hEntete = useLogo ? (logoH+12) : (entete?34:0);
+  const hItem=nom?58:0;
   const H=marge+hEntete+qrpx+16+hItem+marge;
   c.width=W; c.height=H;
   ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#000'; ctx.textAlign='center'; ctx.textBaseline='top';
   let y=marge;
-  if(entete){ ctx.font='26px Arial'; ctx.fillText(entete,W/2,y); y+=hEntete; }
+  if(useLogo){ ctx.drawImage(logoImg,(W-logoW)/2,y,logoW,logoH); y+=hEntete; }
+  else if(entete){ ctx.font='26px Arial'; ctx.fillText(entete,W/2,y); y+=hEntete; }
   const ox=Math.floor((W-qrpx)/2)+4*box, oy=y+4*box;
   for(let r=0;r<n;r++) for(let col=0;col<n;col++)
     if(qr.isDark(r,col)) ctx.fillRect(ox+col*box, oy+r*box, box, box);
@@ -159,6 +171,7 @@ async function imprimer(){
 }
 
 ["chiffres","item","entete"].forEach(id=>$(id).addEventListener("input",apercu));
+$("uselogo").addEventListener("change",apercu);
 ["userid","sn"].forEach(id=>$(id).addEventListener("change",sauverReglages));
 $("btnApercu").onclick=apercu;
 $("btnImprimer").onclick=imprimer;
