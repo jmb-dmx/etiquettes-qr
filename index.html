@@ -9,37 +9,33 @@
   :root { --bg:#111; --card:#1d1d1f; --ink:#fff; --accent:#0a84ff; --ok:#30d158; --bad:#ff453a; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg);
-         color:var(--ink); padding:16px; }
-  h1 { font-size:20px; margin:4px 0 14px; }
-  label { display:block; font-size:13px; opacity:.7; margin:12px 0 4px; }
-  input { width:100%; padding:14px; font-size:18px; border:none; border-radius:12px;
+         color:var(--ink); padding:8px 12px 12px; }
+  h2 { font-size:18px; }
+  label { display:block; font-size:12px; opacity:.7; margin:7px 0 2px; }
+  input { width:100%; padding:10px; font-size:16px; border:none; border-radius:10px;
           background:var(--card); color:var(--ink); }
   input:focus { outline:2px solid var(--accent); }
-  select { width:100%; padding:14px; font-size:18px; border:none; border-radius:12px;
+  select { width:100%; padding:10px; font-size:16px; border:none; border-radius:10px;
            background:var(--card); color:var(--ink); }
-  .topbar { display:flex; align-items:center; justify-content:space-between; }
-  .icon { flex:0 0 auto; width:48px; height:48px; padding:0; font-size:22px;
-          border-radius:12px; background:var(--card); }
-  .row { display:flex; gap:10px; margin-top:18px; }
-  button { flex:1; padding:16px; font-size:17px; font-weight:600; border:none; border-radius:14px;
+  .icon { position:fixed; top:8px; right:10px; z-index:5; width:42px; height:42px; padding:0;
+          font-size:20px; border-radius:11px; background:var(--card); }
+  .row { display:flex; gap:10px; margin-top:10px; }
+  button { flex:1; padding:13px; font-size:16px; font-weight:600; border:none; border-radius:12px;
            color:#fff; background:var(--accent); }
   button.sec { background:var(--card); }
   button:active { filter:brightness(.85); }
-  #apercu { display:block; margin:18px auto 6px; max-width:300px; width:100%;
-            background:#fff; border-radius:10px; }
-  #etat { text-align:center; min-height:22px; font-size:15px; margin-top:8px; }
+  #apercu { display:block; margin:8px auto 4px; max-width:210px; width:100%;
+            background:#fff; border-radius:8px; }
+  #etat { text-align:center; min-height:18px; font-size:13px; margin-top:4px; }
   .ok{color:var(--ok);} .bad{color:var(--bad);} .wait{opacity:.6;}
-  .note { font-size:12px; opacity:.5; text-align:center; margin-top:16px; }
+  .note { font-size:11px; opacity:.5; text-align:center; margin-top:8px; }
   details { margin-top:18px; background:var(--card); border-radius:12px; padding:4px 12px 12px; }
   summary { cursor:pointer; padding:10px 0; font-size:14px; opacity:.85; }
   details input { margin-top:2px; }
 </style>
 </head>
 <body>
-  <div class="topbar">
-    <h1>🏷️ Étiquettes QR</h1>
-    <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
-  </div>
+  <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
 
   <div id="vue_principale">
   <label>QR (6 chiffres)</label>
