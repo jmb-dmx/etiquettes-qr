@@ -17,8 +17,11 @@
   input:focus { outline:2px solid var(--accent); }
   select { width:100%; padding:10px; font-size:16px; border:none; border-radius:10px;
            background:var(--card); color:var(--ink); }
-  .icon { position:fixed; top:8px; right:10px; z-index:5; width:42px; height:42px; padding:0;
-          font-size:20px; border-radius:11px; background:var(--card); }
+  .topbar { display:flex; align-items:center; justify-content:space-between; margin:0 0 8px; }
+  .titre { font-size:18px; font-weight:700; }
+  .icon { background:none; border:none; color:var(--ink); width:40px; height:40px; padding:0;
+          font-size:22px; line-height:1; opacity:.8; }
+  .icon:active { opacity:.5; filter:none; }
   .row { display:flex; gap:10px; margin-top:10px; }
   button { flex:1; padding:13px; font-size:16px; font-weight:600; border:none; border-radius:12px;
            color:#fff; background:var(--accent); }
@@ -35,9 +38,14 @@
 </style>
 </head>
 <body>
-  <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
+  <div class="topbar">
+    <span class="titre">Étiquettes QR</span>
+    <button id="btnReglages" class="icon" title="Réglages">⚙️</button>
+  </div>
 
   <div id="vue_principale">
+  <canvas id="apercu"></canvas>
+
   <label>QR (6 chiffres)</label>
   <input id="chiffres" inputmode="numeric" maxlength="6" value="123456">
 
@@ -53,14 +61,8 @@
   </select>
   <input id="entete" value="HUBZ 404" placeholder="texte d'en-tête" style="margin-top:8px;display:none">
 
-  <canvas id="apercu"></canvas>
-  <div id="etat" class="wait">Aperçu…</div>
-
-  <div class="row">
-    <button class="sec" id="btnApercu">Aperçu</button>
-    <button id="btnImprimer">Imprimer</button>
-  </div>
-  <div class="note">Imprime sur l'imprimante Q15B configurée dans les Réglages (⚙️).</div>
+  <button id="btnImprimer" style="width:100%;margin-top:12px">Imprimer</button>
+  <div id="etat"></div>
   </div><!-- /vue_principale -->
 
   <div id="vue_reglages" style="display:none">
@@ -100,7 +102,7 @@ function chargerReglages(){
 function reglagesComplets(){ return !!(localStorage.getItem("q15b_userid") && localStorage.getItem("q15b_sn")); }
 function ouvrirReglages(){ $("vue_principale").style.display="none"; $("vue_reglages").style.display="block"; }
 function fermerReglages(){ $("vue_reglages").style.display="none"; $("vue_principale").style.display="block";
-  etat(reglagesComplets()?"Aperçu prêt":"⚠️ Configurez l'imprimante dans ⚙️ Réglages", reglagesComplets()?"wait":"bad"); }
+  etat(reglagesComplets()?"":"⚠️ Configurez l'imprimante dans ⚙️ Réglages", reglagesComplets()?"":"bad"); }
 function sauverReglages(){
   localStorage.setItem("q15b_userid", $("userid").value.trim());
   localStorage.setItem("q15b_sn", $("sn").value.trim().toUpperCase());
@@ -151,8 +153,7 @@ function enHex(canvas){
 }
 
 function apercu(){
-  try{ faireEtiquette($("chiffres").value.trim(), $("item").value.trim(), $("entete").value.trim());
-       etat("Aperçu prêt","wait"); }
+  try{ faireEtiquette($("chiffres").value.trim(), $("item").value.trim(), $("entete").value.trim()); }
   catch(e){ etat("Erreur : "+e.message,"bad"); }
 }
 function etat(t,cls){ const e=$("etat"); e.textContent=t; e.className=cls||""; }
@@ -193,7 +194,6 @@ $("entete_type").addEventListener("change",()=>{
   localStorage.setItem("q15b_entete_type",$("entete_type").value); apercu();
 });
 ["userid","sn"].forEach(id=>$(id).addEventListener("change",sauverReglages));
-$("btnApercu").onclick=apercu;
 $("btnImprimer").onclick=imprimer;
 $("btnReglages").onclick=ouvrirReglages;
 $("btnRetour").onclick=fermerReglages;
