@@ -76,6 +76,7 @@
         <option value="horizontal">Horizontal</option>
         <option value="compact">Compact</option>
         <option value="grand_texte">Grand texte</option>
+        <option value="banderole">Banderole (coffre)</option>
       </select></div>
     <div><label>Taille</label>
       <select id="taille">
@@ -87,6 +88,10 @@
 
   <label>Icône (optionnel)</label>
   <select id="icone"><option value="">Aucune</option></select>
+
+  <label id="lbl_qrbando" style="display:none;align-items:center;gap:8px;margin-top:10px">
+    <input type="checkbox" id="inclure_qr" style="width:auto;transform:scale(1.3)"> Inclure le QR dans la banderole
+  </label>
 
   <button id="btnImprimer" style="width:100%;margin-top:12px">Imprimer</button>
   <div id="etat"></div>
@@ -157,21 +162,76 @@ function dessineIcone(ctx,nomIc,x,y,h){ const ic=FA[nomIc]; if(!ic) return 0; co
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.fillStyle='#000'; ctx.fill(new Path2D(ic.d)); ctx.restore(); return ic.vb[2]*s; }
 // Dessine [icône] + texte, centré autour de cx, baseline top à y, en réduisant la police pour tenir dans maxW.
 function mesure(ctx,txt,nomIc,fp){ ctx.font='bold '+fp+'px Arial';
-  const tw=txt?ctx.measureText(txt).width:0, ih=Math.round(fp*0.9), iw=nomIc?tailleIcone(nomIc,ih):0, gap=nomIc&&txt?10:0;
+  const asc=ctx.measureText(txt||"M").actualBoundingBoxAscent||fp*0.72;  // hauteur réelle des majuscules
+  const tw=txt?ctx.measureText(txt).width:0, ih=Math.round(asc), iw=nomIc?tailleIcone(nomIc,ih):0, gap=nomIc&&txt?Math.round(fp*0.22):0;
   return {tw,ih,iw,gap,total:iw+gap+tw}; }
-function texteAvecIcone(ctx,txt,nomIc,cx,y,fontPx,maxW){
+// Dessine [icône] + texte, centré autour de cx ; les majuscules occupent [yTop, yTop+hauteur_maj]. Renvoie cette hauteur.
+function texteAvecIcone(ctx,txt,nomIc,cx,yTop,fontPx,maxW){
   let f=fontPx;
   if(maxW){ while(f>12 && mesure(ctx,txt,nomIc,f).total>maxW) f-=2; }
   const m=mesure(ctx,txt,nomIc,f);
-  ctx.textAlign='left'; ctx.textBaseline='top';
   let x=cx-m.total/2;
-  if(nomIc){ dessineIcone(ctx,nomIc,x,y+(f-m.ih)/2,m.ih); x+=m.iw+m.gap; }
-  if(txt){ ctx.fillStyle='#000'; ctx.font='bold '+f+'px Arial'; ctx.fillText(txt,x,y); }
-  return Math.max(m.ih,f);
+  if(nomIc){ dessineIcone(ctx,nomIc,x,yTop,m.ih); x+=m.iw+m.gap; }  // même haut que les majuscules
+  if(txt){ ctx.fillStyle='#000'; ctx.font='bold '+f+'px Arial'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillText(txt,x,yTop+m.ih); }
+  return m.ih;
+}
+
+function splitNom(nom){ const s=String(nom||"").trim(); const i=s.lastIndexOf("-");
+  if(i>0 && i<s.length-1){ const num=s.slice(i+1).trim(); if(num) return {base:s.slice(0,i).trim(),num}; }
+  return {base:s,num:""}; }
+function nomDansBande(ctx,base,x,yTop,innerH){
+  const f=innerH; ctx.font='bold '+f+'px Arial';
+  const asc=ctx.measureText(base||"M").actualBoundingBoxAscent||f*0.72;
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillStyle='#000';
+  ctx.fillText(base, x, yTop+(innerH-asc)/2+asc);
+  return ctx.measureText(base).width;
+}
+// Banderole horizontale encadrée (identification de coffre). Dessinée à l'horizontale (comme le croquis) ;
+// l'impression la tourne de 90° (voir canvasImpression).
+function banderole(chiffres,nom,icone){
+  const c=$("apercu"), ctx=c.getContext('2d');
+  const {base,num}=splitNom(nom);
+  const inclQR=$("inclure_qr").checked;
+  const Ht={petite:220,moyenne:300,grande:360}[$("taille").value]||300;
+  const bw=Math.max(6,Math.round(Ht*0.05)), pad=Math.round(Ht*0.10);
+  const innerH=Ht-2*bw-2*pad, gap=Math.round(innerH*0.14), yTop=bw+pad;
+  let qr=null,qrPx=0; if(inclQR){ qr=qrInfo(chiffres,innerH); qrPx=qr.px; }
+  const iconW=icone?tailleIcone(icone,innerH):0;
+  ctx.font='bold '+innerH+'px Arial'; const nameW=base?ctx.measureText(base).width:0;
+  const boxS=num?innerH:0;
+  const parts=[qrPx,iconW,nameW,boxS].filter(v=>v>0);
+  const contentW=parts.reduce((a,b)=>a+b,0)+Math.max(0,parts.length-1)*gap;
+  const L=2*bw+2*pad+contentW;
+  c.width=Math.max(60,Math.round(L)); c.height=Ht;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,Ht);
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,c.width,bw); ctx.fillRect(0,Ht-bw,c.width,bw); ctx.fillRect(0,0,bw,Ht); ctx.fillRect(c.width-bw,0,bw,Ht);
+  let x=bw+pad;
+  if(qr){ dessineQR(ctx,qr,x,yTop); x+=qrPx+gap; }
+  if(iconW){ dessineIcone(ctx,icone,x,yTop,innerH); x+=iconW+gap; }
+  if(nameW){ nomDansBande(ctx,base,x,yTop,innerH); x+=nameW+gap; }
+  if(boxS){ const side=innerH, bbw=Math.max(5,Math.round(bw*0.85));
+    ctx.fillStyle='#000';
+    ctx.fillRect(x,yTop,side,bbw); ctx.fillRect(x,yTop+side-bbw,side,bbw); ctx.fillRect(x,yTop,bbw,side); ctx.fillRect(x+side-bbw,yTop,bbw,side);
+    let fn=Math.round(side*0.72); ctx.font='bold '+fn+'px Arial';
+    while(fn>8 && ctx.measureText(num).width>side-2*bbw-10){ fn-=2; ctx.font='bold '+fn+'px Arial'; }
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#000'; ctx.fillText(num,x+side/2,yTop+side/2+fn*0.04);
+  }
+  return c;
+}
+// Pour l'impression : la banderole est tournée de 90° et centrée sur 384 px (largeur du papier).
+function canvasImpression(src){
+  if($("dispo").value!=="banderole") return src;
+  const rot=document.createElement('canvas'); rot.width=384; rot.height=src.width;
+  const g=rot.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,384,src.width);
+  const offX=Math.round((384-Math.min(384,src.height))/2);
+  g.translate(offX+src.height,0); g.rotate(Math.PI/2); g.drawImage(src,0,0);
+  return rot;
 }
 
 function faireEtiquette(chiffres, nom, entete){
   const dispo=$("dispo").value, taille=$("taille").value, icone=$("icone").value;
+  if(dispo==="banderole") return banderole(chiffres,nom,icone);
   const k={petite:0.8,moyenne:1,grande:1.25}[taille]||1;
   const c=$("apercu"); const ctx=c.getContext('2d');
   const lg=logoChoisi(); const type=$("entete_type").value;
@@ -248,7 +308,7 @@ async function imprimer(){
   if(!USER_ID || !SN){ etat("Remplissez d'abord les Réglages (compte + série).","bad"); $("reglages").open=true; return; }
   const chiffres=$("chiffres").value.trim();
   if(!/^\d{1,6}$/.test(chiffres)){ etat("Entrez jusqu'à 6 chiffres.","bad"); return; }
-  const c=faireEtiquette(chiffres,$("item").value.trim(),$("entete").value.trim());
+  const c=canvasImpression(faireEtiquette(chiffres,$("item").value.trim(),$("entete").value.trim()));
   const {hex,h}=enHex(c);
   etat("Connexion…","wait");
   const base={user_id:USER_ID,language:"fr",device_id:0,os:"android",version:"8.12.05",
@@ -281,8 +341,11 @@ $("entete_type").addEventListener("change",()=>{
 for(const nm in FA){ const o=document.createElement("option"); o.value=nm; o.textContent=FA[nm].l; $("icone").appendChild(o); }
 // Mémorise et rafraîchit sur changement
 ["dispo","taille","icone"].forEach(id=>$(id).addEventListener("change",()=>{
-  lsSet("q15b_"+id,$(id).value); apercu();
+  lsSet("q15b_"+id,$(id).value);
+  if(id==="dispo") $("lbl_qrbando").style.display = $("dispo").value==="banderole" ? "flex" : "none";
+  apercu();
 }));
+$("inclure_qr").addEventListener("change",()=>{ lsSet("q15b_inclqr",$("inclure_qr").checked?"1":""); apercu(); });
 ["userid","sn"].forEach(id=>$(id).addEventListener("change",sauverReglages));
 $("btnImprimer").onclick=imprimer;
 $("btnReglages").onclick=ouvrirReglages;
@@ -298,6 +361,8 @@ $("entete").style.display = $("entete_type").value==="texte" ? "block" : "none";
 $("dispo").value = lsGet("q15b_dispo") || "vertical";
 $("taille").value = lsGet("q15b_taille") || "moyenne";
 $("icone").value = lsGet("q15b_icone") || "";
+$("inclure_qr").checked = lsGet("q15b_inclqr")==="1";
+$("lbl_qrbando").style.display = $("dispo").value==="banderole" ? "flex" : "none";
 apercu();
 if(!reglagesComplets()){ etat("⚠️ Configurez l'imprimante dans ⚙️ Réglages","bad"); ouvrirReglages(); }
 </script>
