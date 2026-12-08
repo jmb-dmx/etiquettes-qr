@@ -302,34 +302,50 @@ function apercu(){
 }
 function etat(t,cls){ const e=$("etat"); e.textContent=t; e.className=cls||""; }
 
+// Une tentative d'impression (une connexion WS). Résout {ok} ou {ok:false, retry, msg}.
+function tentativeImpression(base,hex,h){
+  return new Promise((resolve)=>{
+    let done=false;
+    const ws=new WebSocket(URL_WS);
+    const fin=(r)=>{ if(done)return; done=true; try{ws.close()}catch(_){} resolve(r); };
+    const minuteur=setTimeout(()=>fin({ok:false,retry:true}),25000);
+    ws.onerror=()=>fin({ok:false,retry:true});
+    ws.onopen=()=>ws.send(JSON.stringify({action:"app_login",...base}));
+    ws.onmessage=(m)=>{ let j; try{j=JSON.parse(m.data)}catch(_){return;}
+      if(j.action==="app_login") ws.send(JSON.stringify({action:"app_get_device_array",...base}));
+      else if(j.action==="app_get_device_array"){
+        let online=false; try{for(const x of j.data.device_detail) if(x.sn_code===base.sn_code) online=x.online;}catch(_){}
+        if(!online){ clearTimeout(minuteur); fin({ok:false,retry:true}); return; }
+        etat("Envoi à l'imprimante…","wait");
+        ws.send(JSON.stringify({action:"app_print",img_hex:hex,img_height:h,config_param:0,...base}));
+      }
+      else if(j.action==="app_print" && j.errno!==0){ clearTimeout(minuteur); fin({ok:false,retry:(j.errno===-900||j.errno===-901),msg:"code "+j.errno}); }
+      else if(j.action==="print_finish"||j.action==="app_print_finish"){ clearTimeout(minuteur); fin({ok:true}); }
+    };
+  });
+}
+
 async function imprimer(){
   sauverReglages();
   const USER_ID=parseInt($("userid").value.trim(),10), SN=$("sn").value.trim().toUpperCase();
-  if(!USER_ID || !SN){ etat("Remplissez d'abord les Réglages (compte + série).","bad"); $("reglages").open=true; return; }
+  if(!USER_ID || !SN){ etat("Remplissez d'abord les Réglages (compte + série).","bad"); ouvrirReglages(); return; }
   const chiffres=$("chiffres").value.trim();
   if(!/^\d{1,6}$/.test(chiffres)){ etat("Entrez jusqu'à 6 chiffres.","bad"); return; }
   const c=canvasImpression(faireEtiquette(chiffres,$("item").value.trim(),$("entete").value.trim()));
   const {hex,h}=enHex(c);
-  etat("Connexion…","wait");
   const base={user_id:USER_ID,language:"fr",device_id:0,os:"android",version:"8.12.05",
     app_name:"funprint",device_type:"ai_printer_with_screen",sn_code:SN};
-  let done=false;
-  const ws=new WebSocket(URL_WS);
-  const fin=(t,cls)=>{ if(done)return; done=true; etat(t,cls); try{ws.close()}catch(_){} };
-  const minuteur=setTimeout(()=>fin("Délai dépassé, réessayez.","bad"),20000);
-  ws.onerror=()=>fin("Connexion au serveur impossible.","bad");
-  ws.onopen=()=>ws.send(JSON.stringify({action:"app_login",...base}));
-  ws.onmessage=(m)=>{ let j; try{j=JSON.parse(m.data)}catch(_){return;}
-    if(j.action==="app_login") ws.send(JSON.stringify({action:"app_get_device_array",...base}));
-    else if(j.action==="app_get_device_array"){
-      let online=false; try{for(const x of j.data.device_detail) if(x.sn_code===SN) online=x.online;}catch(_){}
-      if(!online){ clearTimeout(minuteur); fin("Imprimante endormie : réveillez-la et réessayez.","bad"); return; }
-      etat("Envoi à l'imprimante…","wait");
-      ws.send(JSON.stringify({action:"app_print",img_hex:hex,img_height:h,config_param:0,...base}));
-    }
-    else if(j.action==="app_print" && j.errno!==0){ clearTimeout(minuteur); fin("Refusé (code "+j.errno+").","bad"); }
-    else if(j.action==="print_finish"||j.action==="app_print_finish"){ clearTimeout(minuteur); fin("✅ Imprimé !","ok"); }
-  };
+  $("btnImprimer").disabled=true;
+  let r={ok:false,retry:true};
+  for(let essai=1; essai<=3; essai++){
+    etat(essai===1?"Connexion…":("Nouvel essai ("+essai+"/3)…"),"wait");
+    r=await tentativeImpression(base,hex,h);
+    if(r.ok || !r.retry) break;
+    if(essai<3) await new Promise(res=>setTimeout(res,3500));
+  }
+  $("btnImprimer").disabled=false;
+  if(r.ok) etat("✅ Imprimé !","ok");
+  else etat(r.retry?"Imprimante injoignable. Vérifiez qu'elle est allumée et sur le Wi-Fi, puis réessayez.":("Refusé : "+(r.msg||"")),"bad");
 }
 
 ["chiffres","item","entete"].forEach(id=>$(id).addEventListener("input",apercu));
