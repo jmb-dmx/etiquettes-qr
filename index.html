@@ -155,15 +155,19 @@ function logoChoisi(){ const t=$("entete_type").value;
 function tailleIcone(nomIc,h){ const ic=FA[nomIc]; if(!ic) return 0; return ic.vb[2]*h/ic.vb[3]; }
 function dessineIcone(ctx,nomIc,x,y,h){ const ic=FA[nomIc]; if(!ic) return 0; const s=h/ic.vb[3];
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.fillStyle='#000'; ctx.fill(new Path2D(ic.d)); ctx.restore(); return ic.vb[2]*s; }
-// Dessine [icône] + texte, centré horizontalement autour de cx, baseline top à y. Renvoie hauteur.
-function texteAvecIcone(ctx,txt,nomIc,cx,y,fontPx){
-  ctx.font='bold '+fontPx+'px Arial'; ctx.textAlign='left'; ctx.textBaseline='top';
-  const tw=txt?ctx.measureText(txt).width:0;
-  const ih=Math.round(fontPx*0.9), iw=nomIc?tailleIcone(nomIc,ih):0, gap=nomIc&&txt?10:0;
-  let x=cx-(iw+gap+tw)/2;
-  if(nomIc){ dessineIcone(ctx,nomIc,x,y+(fontPx-ih)/2,ih); x+=iw+gap; }
-  if(txt){ ctx.fillStyle='#000'; ctx.fillText(txt,x,y); }
-  return Math.max(ih,fontPx);
+// Dessine [icône] + texte, centré autour de cx, baseline top à y, en réduisant la police pour tenir dans maxW.
+function mesure(ctx,txt,nomIc,fp){ ctx.font='bold '+fp+'px Arial';
+  const tw=txt?ctx.measureText(txt).width:0, ih=Math.round(fp*0.9), iw=nomIc?tailleIcone(nomIc,ih):0, gap=nomIc&&txt?10:0;
+  return {tw,ih,iw,gap,total:iw+gap+tw}; }
+function texteAvecIcone(ctx,txt,nomIc,cx,y,fontPx,maxW){
+  let f=fontPx;
+  if(maxW){ while(f>12 && mesure(ctx,txt,nomIc,f).total>maxW) f-=2; }
+  const m=mesure(ctx,txt,nomIc,f);
+  ctx.textAlign='left'; ctx.textBaseline='top';
+  let x=cx-m.total/2;
+  if(nomIc){ dessineIcone(ctx,nomIc,x,y+(f-m.ih)/2,m.ih); x+=m.iw+m.gap; }
+  if(txt){ ctx.fillStyle='#000'; ctx.font='bold '+f+'px Arial'; ctx.fillText(txt,x,y); }
+  return Math.max(m.ih,f);
 }
 
 function faireEtiquette(chiffres, nom, entete){
@@ -174,7 +178,7 @@ function faireEtiquette(chiffres, nom, entete){
   let cx=W/2, H, y=MARGE;
 
   if(dispo==="horizontal"){
-    const q=qrInfo(chiffres,230*k);
+    const q=qrInfo(chiffres,180*k);
     const droiteX=q.px+MARGE+14, droiteW=W-droiteX-MARGE;
     // hauteur du bloc droit
     ctx.font='bold '+Math.round(40*k)+'px Arial';
@@ -185,7 +189,7 @@ function faireEtiquette(chiffres, nom, entete){
     dessineQR(ctx,q,MARGE, (H-q.px)/2);
     let yd=(H-blocD)/2;
     if(lg){ const w=Math.min(droiteW,(lg.t==="sync"?200:230)*k); ctx.drawImage(lg.img,droiteX,yd,w,logoH); yd+=logoH+(nom?10:0); }
-    if(nom) texteAvecIcone(ctx,nom,icone,droiteX+droiteW/2,yd,fItem);
+    if(nom) texteAvecIcone(ctx,nom,icone,droiteX+droiteW/2,yd,fItem,droiteW);
     return c;
   }
 
@@ -205,13 +209,13 @@ function faireEtiquette(chiffres, nom, entete){
   c.width=W; c.height=H; ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
   y=MARGE;
   if(grosTexte){
-    if(nom) texteAvecIcone(ctx,nom,icone,cx,y,fItem); y+=hNom+14;
+    if(nom) texteAvecIcone(ctx,nom,icone,cx,y,fItem,W-2*MARGE); y+=hNom+14;
     dessineQR(ctx,q,(W-q.px)/2,y);
   } else {
     if(avecLogo){ ctx.drawImage(lg.img,(W-logoW)/2,y,logoW,logoH); y+=hLogo; }
     else if(dispo==="vertical"&&type==="texte"&&entete){ ctx.fillStyle='#000'; ctx.font='26px Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(entete,cx,y); y+=hLogo; }
     dessineQR(ctx,q,(W-q.px)/2,y); y+=q.px+16;
-    if(nom) texteAvecIcone(ctx,nom,icone,cx,y,fItem);
+    if(nom) texteAvecIcone(ctx,nom,icone,cx,y,fItem,W-2*MARGE);
   }
   return c;
 }
