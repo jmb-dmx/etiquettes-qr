@@ -302,25 +302,26 @@ function apercu(){
 }
 function etat(t,cls){ const e=$("etat"); e.textContent=t; e.className=cls||""; }
 
-// Une tentative d'impression (une connexion WS). Résout {ok} ou {ok:false, retry, msg}.
+// Une tentative d'impression (une connexion WS, avec minuteur). Résout {ok} ou {ok:false, retry, kind, msg}.
 function tentativeImpression(base,hex,h){
   return new Promise((resolve)=>{
-    let done=false;
-    const ws=new WebSocket(URL_WS);
-    const fin=(r)=>{ if(done)return; done=true; try{ws.close()}catch(_){} resolve(r); };
-    const minuteur=setTimeout(()=>fin({ok:false,retry:true}),25000);
-    ws.onerror=()=>fin({ok:false,retry:true});
+    let done=false, kind="serveur";        // avant toute réponse, un échec = serveur injoignable
+    let ws; try{ ws=new WebSocket(URL_WS); }catch(e){ resolve({ok:false,retry:true,kind:"serveur"}); return; }
+    const fin=(r)=>{ if(done)return; done=true; clearTimeout(minuteur); try{ws.close()}catch(_){} resolve(r); };
+    const minuteur=setTimeout(()=>fin({ok:false,retry:true,kind}),12000);
+    ws.onerror=()=>fin({ok:false,retry:true,kind});
+    ws.onclose=()=>fin({ok:false,retry:true,kind});
     ws.onopen=()=>ws.send(JSON.stringify({action:"app_login",...base}));
     ws.onmessage=(m)=>{ let j; try{j=JSON.parse(m.data)}catch(_){return;}
-      if(j.action==="app_login") ws.send(JSON.stringify({action:"app_get_device_array",...base}));
+      if(j.action==="app_login"){ kind="offline"; ws.send(JSON.stringify({action:"app_get_device_array",...base})); }
       else if(j.action==="app_get_device_array"){
         let online=false; try{for(const x of j.data.device_detail) if(x.sn_code===base.sn_code) online=x.online;}catch(_){}
-        if(!online){ clearTimeout(minuteur); fin({ok:false,retry:true}); return; }
+        if(!online){ fin({ok:false,retry:true,kind:"offline"}); return; }
         etat("Envoi à l'imprimante…","wait");
         ws.send(JSON.stringify({action:"app_print",img_hex:hex,img_height:h,config_param:0,...base}));
       }
-      else if(j.action==="app_print" && j.errno!==0){ clearTimeout(minuteur); fin({ok:false,retry:(j.errno===-900||j.errno===-901),msg:"code "+j.errno}); }
-      else if(j.action==="print_finish"||j.action==="app_print_finish"){ clearTimeout(minuteur); fin({ok:true}); }
+      else if(j.action==="app_print" && j.errno!==0){ fin({ok:false,retry:(j.errno===-900||j.errno===-901),kind:"refus",msg:"code "+j.errno}); }
+      else if(j.action==="print_finish"||j.action==="app_print_finish"){ fin({ok:true}); }
     };
   });
 }
@@ -336,16 +337,18 @@ async function imprimer(){
   const base={user_id:USER_ID,language:"fr",device_id:0,os:"android",version:"8.12.05",
     app_name:"funprint",device_type:"ai_printer_with_screen",sn_code:SN};
   $("btnImprimer").disabled=true;
-  let r={ok:false,retry:true};
-  for(let essai=1; essai<=3; essai++){
-    etat(essai===1?"Connexion…":("Nouvel essai ("+essai+"/3)…"),"wait");
+  const N=5; let r={ok:false,retry:true,kind:"serveur"};
+  for(let essai=1; essai<=N; essai++){
+    etat(essai===1?"Connexion…":("L'imprimante se réveille… essai "+essai+"/"+N),"wait");
     r=await tentativeImpression(base,hex,h);
     if(r.ok || !r.retry) break;
-    if(essai<3) await new Promise(res=>setTimeout(res,3500));
+    if(essai<N) await new Promise(res=>setTimeout(res,4000));
   }
   $("btnImprimer").disabled=false;
   if(r.ok) etat("✅ Imprimé !","ok");
-  else etat(r.retry?"Imprimante injoignable. Vérifiez qu'elle est allumée et sur le Wi-Fi, puis réessayez.":("Refusé : "+(r.msg||"")),"bad");
+  else if(r.kind==="serveur") etat("Pas de connexion au serveur. Vérifiez Internet, puis réessayez.","bad");
+  else if(r.kind==="refus") etat("Impression refusée ("+(r.msg||"")+").","bad");
+  else etat("L'imprimante ne répond pas. Réveillez-la (bouton) et appuyez à nouveau sur Imprimer.","bad");
 }
 
 ["chiffres","item","entete"].forEach(id=>$(id).addEventListener("input",apercu));
